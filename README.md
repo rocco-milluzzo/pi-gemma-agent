@@ -29,6 +29,7 @@ Pi  (this repo's harness)           R9   ← complete, faithful, playable arcade
 |---|---|
 | `setup/install.sh` | Interactive installer: registers providers in `~/.pi/agent/models.json`, writes `pi-agent()` to your shell rc |
 | `setup/method.md` | The optimized system prompt (decompose → read-first → replicate → iterate) |
+| `setup/method-large.md` | Variant of the method for large reasoning models (see [Method variants](#method-variants)) |
 | `bench/` | Ladder benchmark with pluggable judges — validates any model/endpoint setup |
 | `docs/SETUP.md` | Deep-dive: channel selection, per-model recipes, any-model template |
 
@@ -403,6 +404,27 @@ The system prompt (`setup/method.md`) encodes five rules:
 4. **One step at a time** — implement, then verify concretely. Don't break what worked.
 5. **Test and iterate** — use exact failure output to fix only what's broken.
 
+### Method variants
+
+`setup/method.md` was written for **small models** (Gemma 4 12B) and opens with framing
+("you are a small model") that is counterproductive for larger ones.
+
+`setup/method-large.md` is the variant for **large reasoning models**. Same discipline
+(read-first, replicate, verify), but: no small-model framing, step size proportional to
+risk instead of forced micro-steps, and an explicit anti-narration rule ("a turn that
+changes no files has failed") targeting the one failure mode observed with big models —
+describing the code instead of writing it via tools.
+
+Validated with **Qwen3.8-27B** (NVFP4, vLLM) on **pi 0.84.2**, combined with per-model
+`samplingParams` (temp 1.0 / top_p 0.95 / top_k 20 / min_p 0, the model vendor's
+recommended values) and `PI_EXPERIMENTAL=1` (strict JSON-schema constrained sampling for
+built-in tools, pi ≥ 0.84.2): arcade ladder went from 9/9-with-retries and 2 narration
+warnings (baseline method.md) to **9/9 all-first-attempt with 0 warnings**.
+
+Usage: `pi --append-system-prompt "$(cat setup/method-large.md)" ...`, or point the
+bench at it with `PI_GEMMA_METHOD=setup/method-large.md`. Keep `method.md` for ≤14B
+models — the small-model framing is accurate there.
+
 ---
 
 ## What's inside the repo
@@ -411,6 +433,7 @@ The system prompt (`setup/method.md`) encodes five rules:
 |---|---|
 | `setup/install.sh` | Interactive installer: registers providers + writes `pi-agent()` shell function |
 | `setup/method.md` | The optimized system prompt (the method) |
+| `setup/method-large.md` | Method variant for large reasoning models (Qwen3.8-27B-class) |
 | `bench/runner.sh` | Ladder-climbing benchmark (scaffolded mode) |
 | `bench/oneshot.sh` | One-shot benchmark (no scaffold, raw capability) |
 | `bench/ladders/` | 5 ladders: `arcade`, `minilib`, `cli`, `api`, `todo` |
